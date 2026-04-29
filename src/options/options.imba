@@ -7,6 +7,7 @@ tag OptionsApp
 		localDownload: true
 		webhook: false
 	}
+	prop autoExport = false
 	prop showSaved = no
 	prop activeSection = ''
 	
@@ -19,6 +20,7 @@ tag OptionsApp
 				'filenameTemplate'
 				'webhookUrl'
 				'outputOptions'
+				'autoExport'
 			])
 			
 			filenameTemplate = result..filenameTemplate || '%Y-%M-%D_%h-%m-%s_%W_%T'
@@ -27,6 +29,7 @@ tag OptionsApp
 				localDownload: true
 				webhook: false
 			}
+			autoExport = result..autoExport || false
 			
 			imba.commit!
 		catch error
@@ -38,21 +41,13 @@ tag OptionsApp
 				filenameTemplate: filenameTemplate
 				webhookUrl: webhookUrl
 				outputOptions: outputOptions
+				autoExport: autoExport
 			})
-			
-			console.log "Settings saved successfully"
-			console.log outputOptions
-			
-			# Notification to background script
+			console.log "Settings saved"
 			try
-				const response = await browser.runtime.sendMessage({ 
-					type: "SETTINGS_UPDATED"
-					message: "Settings saved successfully"
-				})
-				console.log "Background response:", response
+				await browser.runtime.sendMessage({ type: "SETTINGS_UPDATED", message: "ok" })
 			catch error
-				console.log "Background script not responding (this is OK)"
-			
+				pass
 			showSavedMessage!
 		catch error
 			console.error "Error saving settings:", error
@@ -68,7 +63,7 @@ tag OptionsApp
 		activeSection = (activeSection === section) ? '' : section
 	
 	css self
-		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif
 		background: #f5f5f5
 		min-height: 100vh
 		padding: 20px
@@ -78,7 +73,7 @@ tag OptionsApp
 		margin: 0 auto
 		background: white
 		border-radius: 12px
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1)
+		box-shadow: 0 2px 8px rgba(0,0,0,0.1)
 		padding: 30px
 	
 	css .header
@@ -111,8 +106,6 @@ tag OptionsApp
 		color: #1565c0
 		text-decoration: none
 		font-weight: 500
-		&:hover
-			text-decoration: underline
 	
 	css .section
 		margin-bottom: 20px
@@ -127,9 +120,6 @@ tag OptionsApp
 		display: flex
 		justify-content: space-between
 		align-items: center
-		transition: background 0.2s
-		&:hover
-			background: #f0f0f0
 	
 	css .section-header.active
 		background: #e8f5e9
@@ -142,7 +132,6 @@ tag OptionsApp
 	css .section-arrow
 		font-size: 14px
 		color: #666
-		transition: transform 0.3s
 	
 	css .section-arrow.active
 		transform: rotate(90deg)
@@ -151,7 +140,6 @@ tag OptionsApp
 		padding: 0
 		max-height: 0
 		overflow: hidden
-		transition: max-height 0.3s ease, padding 0.3s ease
 	
 	css .section-content.active
 		max-height: 600px
@@ -167,19 +155,19 @@ tag OptionsApp
 		color: #555
 		font-size: 14px
 	
-	css .input-group input[type="text"]
+	css .input-group input
 		width: 100%
 		padding: 10px 12px
 		border: 1px solid #ddd
 		border-radius: 6px
 		font-size: 14px
 		box-sizing: border-box
-		transition: border-color 0.2s
-		&:focus
-			outline: none
-			border-color: #4CAF50
 	
-	css .input-group input[type="text"]:disabled
+	css .input-group input:focus
+		outline: none
+		border-color: #4CAF50
+	
+	css .input-group input:disabled
 		background: #f5f5f5
 		color: #999
 		cursor: not-allowed
@@ -194,19 +182,6 @@ tag OptionsApp
 		color: #666
 		line-height: 1.6
 	
-	css .help-text strong
-		color: #333
-		display: block
-		margin-top: 10px
-		margin-bottom: 5px
-	
-	css .help-text ul
-		margin: 5px 0
-		padding-left: 20px
-	
-	css .help-text li
-		margin: 3px 0
-	
 	css .checkbox-group
 		margin-bottom: 15px
 	
@@ -218,11 +193,8 @@ tag OptionsApp
 		color: #555
 		padding: 10px
 		border-radius: 6px
-		transition: background 0.2s
-		&:hover
-			background: #f9f9f9
 	
-	css .checkbox-group input[type="checkbox"]
+	css .checkbox-group input
 		margin-right: 10px
 		width: 18px
 		height: 18px
@@ -238,11 +210,6 @@ tag OptionsApp
 		font-size: 15px
 		font-weight: 500
 		margin-top: 20px
-		transition: background 0.2s, transform 0.1s
-		&:hover
-			background: #45a049
-		&:active
-			transform: scale(0.98)
 	
 	css .success-message
 		position: fixed
@@ -252,10 +219,9 @@ tag OptionsApp
 		color: white
 		padding: 15px 25px
 		border-radius: 8px
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15)
+		box-shadow: 0 4px 12px rgba(0,0,0,0.15)
 		font-size: 14px
 		font-weight: 500
-		animation: slideIn 0.3s ease
 		z-index: 1000
 	
 	<self>
@@ -263,89 +229,48 @@ tag OptionsApp
 			<div.header>
 				<img src=(browser.runtime.getURL('./assets/icons/icon-48.png')) alt="Extension icon">
 				<h1> "Export Options"
-			
 			<div.feedback>
-				"Options page is currently in beta. "
-				<a href="https://save.hugocollin.com/discussion" target="_blank"> "Share feedback and report bugs."
-			
-			# Filename Settings Section
+				"Options page is in beta. "
+				<a href="https://save.hugocollin.com/discussion" target="_blank"> "Share feedback."
 			<div.section>
 				<div.section-header.active=(activeSection === 'filename') @click=toggleSection('filename')>
 					<span.section-title> "Filename Settings"
-					<span.section-arrow.active=(activeSection === 'filename')> "▶"
-				
+					<span.section-arrow.active=(activeSection === 'filename')> ">"
 				<div.section-content.active=(activeSection === 'filename')>
 					<div.input-group>
 						<label> "Filename format:"
 						<input type="text" bind=filenameTemplate>
-					
 					<div.help-text>
-						<p> "The filename format is a string containing placeholders that will be replaced by actual values when exporting a page."
-						
-						<strong> "Domain placeholders:"
-						<ul>
-							<li> 
-								<code> "%W"
-								" - Sub-domain name (e.g. \"Phind Search\", \"Perplexity Pages\")"
-							<li>
-								<code> "%H"
-								" - Host name (e.g. \"www.chatgpt.com\")"
-							<li> 
-								<code> "%T"
-								" - Title of the page (first 60 characters)"
-						
-						<strong> "Date placeholders:"
-						<ul>
-							<li> 
-								<code> "%t"
-								" - Timestamp (Unix time)"
-							<li> 
-								<code> "%Y"
-								" - Year"
-							<li> 
-								<code> "%M"
-								" - Month"
-							<li> 
-								<code> "%D"
-								" - Day"
-							<li> 
-								<code> "%h"
-								" - Hour"
-							<li> 
-								<code> "%m"
-								" - Minutes"
-							<li> 
-								<code> "%s"
-								" - Seconds"
-			
-			# Output Settings Section
+						<p> "Placeholders: %W (domain), %H (host), %T (title), %Y %M %D %h %m %s (date/time), %t (unix)"
 			<div.section>
 				<div.section-header.active=(activeSection === 'output') @click=toggleSection('output')>
 					<span.section-title> "Output Settings"
-					<span.section-arrow.active=(activeSection === 'output')> "▶"
-				
+					<span.section-arrow.active=(activeSection === 'output')> ">"
 				<div.section-content.active=(activeSection === 'output')>
-					<div.help-text>
-						<p> "Choose how your exports are saved and shared:"
-					
 					<div.checkbox-group>
 						<label>
 							<input type="checkbox" bind=outputOptions.localDownload>
 							<span> "Local file download"
-					
 					<div.checkbox-group>
 						<label>
 							<input type="checkbox" bind=outputOptions.webhook>
 							<span> "Webhook export"
-					
 					<div.input-group>
 						<label> "Webhook URL:"
 						<input type="text" bind=webhookUrl disabled=(!outputOptions.webhook)>
-			
+			<div.section>
+				<div.section-header.active=(activeSection === 'autoexport') @click=toggleSection('autoexport')>
+					<span.section-title> "Auto Export"
+					<span.section-arrow.active=(activeSection === 'autoexport')> ">"
+				<div.section-content.active=(activeSection === 'autoexport')>
+					<div.help-text>
+						<p> "Auto-save conversations when a supported page loads. Turn on for batch downloads."
+					<div.checkbox-group>
+						<label>
+							<input type="checkbox" bind=autoExport>
+							<span> "Auto-export on page load"
 			<button.save-button @click=saveSettings> "Save changes"			
 			if showSaved
-				<div.success-message>
-					"✓ Settings saved successfully!"
+				<div.success-message> "Settings saved."
 
-# Mount the app
 imba.mount <OptionsApp>
